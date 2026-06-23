@@ -63,9 +63,6 @@ export function BocetoPuerta({ parametros: p, resultado: r }: Props) {
   const numTablillas =
     p.anchoTablilla > 0 ? Math.max(1, Math.min(24, Math.round(intW / (p.anchoTablilla * escala)))) : 0
 
-  // Travesaños horizontales sobre el área de tablillas
-  const numTravesanos = Math.max(0, Math.min(8, p.cantTravesanos))
-
   // ---- Paño fijo ----
   const panoX = puertaX + (p.ancho + gap) * escala
   const panoW = tienePano ? p.panoFijoAncho * escala : 0
@@ -153,24 +150,6 @@ export function BocetoPuerta({ parametros: p, resultado: r }: Props) {
                   y2={baseY - marco}
                   className="stroke-muted-foreground/40"
                   strokeWidth="1"
-                />
-              )
-            })}
-
-          {/* Travesaños horizontales */}
-          {numTravesanos > 0 &&
-            tablillaH > 0 &&
-            Array.from({ length: numTravesanos }).map((_, i) => {
-              const y = tablillaY + ((i + 1) * tablillaH) / (numTravesanos + 1)
-              return (
-                <line
-                  key={`trav-${i}`}
-                  x1={intX}
-                  y1={y}
-                  x2={intX + intW}
-                  y2={y}
-                  className="stroke-foreground/50"
-                  strokeWidth="2"
                 />
               )
             })}
@@ -358,35 +337,109 @@ export function BocetoPuerta({ parametros: p, resultado: r }: Props) {
         </svg>
       </div>
 
-      {/* Referencias */}
-      <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-4 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block size-3 rounded-sm border-2 border-foreground bg-muted" />
-          Marco
-        </span>
-        {r.metrosTablilla > 0 && (
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block h-3 w-3 border-l-2 border-r-2 border-muted-foreground/40" />
-            Tablillas ({r.cantidadTablillas} u)
-          </span>
-        )}
-        {p.cantTravesanos > 0 && (
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block h-3 w-3 border-t-2 border-b-2 border-foreground/50" />
-            Travesaños ({p.cantTravesanos} u)
-          </span>
-        )}
+      {/* Detalle del boceto */}
+      <div className="border-t border-border pt-4">
+        <p className="pb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Detalle del boceto
+        </p>
+
+        <dl className="flex flex-col gap-2 text-xs">
+          <div className="flex items-center justify-between gap-4">
+            <dt className="flex items-center gap-1.5 text-muted-foreground">
+              <span className="inline-block size-3 rounded-sm border-2 border-foreground bg-muted" />
+              Marco
+            </dt>
+            <dd className="font-medium tabular-nums text-foreground">
+              {p.ancho} × {p.alto} m
+            </dd>
+          </div>
+
+          {r.metrosTablilla > 0 && (
+            <div className="flex items-center justify-between gap-4">
+              <dt className="flex items-center gap-1.5 text-muted-foreground">
+                <span className="inline-block h-3 w-3 border-l-2 border-r-2 border-muted-foreground/40" />
+                Tablillas
+              </dt>
+              <dd className="font-medium tabular-nums text-foreground">
+                {r.cantidadTablillas} u · {r.metrosTablilla.toFixed(2)} m
+              </dd>
+            </div>
+          )}
+
+          {p.cantTravesanos > 0 && (
+            <div className="flex items-center justify-between gap-4">
+              <dt className="flex items-center gap-1.5 text-muted-foreground">
+                <span className="inline-block h-3 w-3 border-t-2 border-b-2 border-foreground/50" />
+                Travesaños
+              </dt>
+              <dd className="font-medium tabular-nums text-foreground">
+                {p.cantTravesanos} u
+              </dd>
+            </div>
+          )}
+
+          {tienePano && (
+            <div className="flex items-center justify-between gap-4">
+              <dt className="flex items-center gap-1.5 text-muted-foreground">
+                <span className="inline-block size-3 rounded-sm border-2 border-foreground bg-muted" />
+                Paño fijo
+              </dt>
+              <dd className="font-medium tabular-nums text-foreground">
+                {p.panoFijoAncho} × {p.panoFijoAlto} m
+              </dd>
+            </div>
+          )}
+        </dl>
+
+        {/* Detalle del revestimiento: cómo se ve */}
         {tieneRev && (
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block size-3 rounded-sm border border-primary bg-primary/20" />
-            Revestimiento
-          </span>
-        )}
-        {tienePano && (
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block size-3 rounded-sm border-2 border-foreground bg-muted" />
-            Paño fijo
-          </span>
+          <div className="mt-4 flex items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
+            <svg
+              viewBox="0 0 48 48"
+              className="size-12 shrink-0"
+              role="img"
+              aria-label="Vista del revestimiento"
+            >
+              <defs>
+                <pattern
+                  id="vidrio-detalle"
+                  width="6"
+                  height="6"
+                  patternTransform="rotate(45)"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <line
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="6"
+                    className="stroke-primary/40"
+                    strokeWidth="1"
+                  />
+                </pattern>
+              </defs>
+              <rect
+                x="2"
+                y="2"
+                width="44"
+                height="44"
+                rx="2"
+                className="fill-[url(#vidrio-detalle)] stroke-primary"
+                strokeWidth="1.5"
+              />
+            </svg>
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs font-semibold text-primary">
+                Revestimiento
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {p.revAncho} × {p.revAlto} m · {r.m2Revestimiento.toFixed(2)} m²
+              </span>
+              <span className="text-[11px] text-muted-foreground">
+                Panel central trazado en diagonal, montado sobre las tablillas.
+              </span>
+            </div>
+          </div>
         )}
       </div>
     </div>
