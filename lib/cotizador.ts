@@ -10,6 +10,8 @@ export type Parametros = {
   cantTravesanos: number
   anchoTablilla: number
   panoFijoEnabled: boolean
+  // Ubicación del paño fijo: 0 = izquierda, 1 = derecha, 2 = arriba, 3 = ambos lados
+  panoFijoPosicion: number
   panoFijoAlto: number
   panoFijoAncho: number
   panoFijoKgm: number
@@ -63,6 +65,7 @@ export const VALORES_INICIALES: Parametros = {
   cantTravesanos: 3,
   anchoTablilla: 0.11,
   panoFijoEnabled: false,
+  panoFijoPosicion: 1,
   panoFijoAlto: 0,
   panoFijoAncho: 0,
   panoFijoKgm: 0,
@@ -99,11 +102,15 @@ export function calcular(p: Parametros): Resultado {
   const costoAluminio =
     costoMarco + costoBatiente + costoTravesano + costoTablilla
 
+  // Si el paño fijo va de ambos lados, se cotiza el doble (uno por lado)
+  const factorPanoFijo = Boolean(p.panoFijoEnabled) && p.panoFijoPosicion === 3 ? 2 : 1
+
   const perimetroPanoFijo = Boolean(p.panoFijoEnabled) ? (p.panoFijoAlto + p.panoFijoAncho) * 2 : 0
-  const costoPanoFijo = perimetroPanoFijo * p.panoFijoKgm * p.precioKg
+  const costoPanoFijo = perimetroPanoFijo * p.panoFijoKgm * p.precioKg * factorPanoFijo
 
   const m2PanoFijo = Boolean(p.panoFijoEnabled) ? p.panoFijoAlto * p.panoFijoAncho : 0
-  const costoPanoFijoRev = Boolean(p.panoFijoRevEnabled) ? m2PanoFijo * p.panoFijoRevPrecioM2 : 0
+  const costoPanoFijoRev =
+    Boolean(p.panoFijoRevEnabled) ? m2PanoFijo * p.panoFijoRevPrecioM2 * factorPanoFijo : 0
 
   const costoBisagras = p.bisagras * p.precioBisagra
   const costoCerradura = p.cerradura

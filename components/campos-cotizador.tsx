@@ -91,6 +91,13 @@ const GRUPOS: Grupo[] = [
   },
 ]
 
+const POSICIONES_PANO: { value: number; label: string }[] = [
+  { value: 0, label: "Izquierda" },
+  { value: 1, label: "Derecha" },
+  { value: 2, label: "Arriba" },
+  { value: 3, label: "Ambos lados" },
+]
+
 type Props = {
   valores: Parametros
   onChange: (key: keyof Parametros, value: number) => void
@@ -201,6 +208,33 @@ export function CamposCotizador({ valores, onChange }: Props) {
                 </div>
                 {Boolean(valores.panoFijoEnabled) && (
                   <>
+                    <div className="flex flex-col gap-2">
+                      <Label className="text-sm font-medium">Ubicación del paño fijo</Label>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {POSICIONES_PANO.map((op) => {
+                          const activo = Number(valores.panoFijoPosicion) === op.value
+                          return (
+                            <button
+                              key={op.value}
+                              type="button"
+                              onClick={() => onChange("panoFijoPosicion", op.value)}
+                              className={`rounded-lg border-2 px-3 py-2.5 text-sm font-medium transition-colors ${
+                                activo
+                                  ? "border-primary bg-primary text-primary-foreground"
+                                  : "border-border bg-background text-foreground hover:border-primary/50"
+                              }`}
+                            >
+                              {op.label}
+                            </button>
+                          )
+                        })}
+                      </div>
+                      {Number(valores.panoFijoPosicion) === 3 && (
+                        <p className="text-xs text-muted-foreground">
+                          Se cotiza x2 (un paño de cada lado).
+                        </p>
+                      )}
+                    </div>
                     <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 overflow-hidden transition-all duration-300`}>
                       {grupo.campos.map((campo) => (
                         <div key={campo.key} className="flex flex-col gap-1.5">

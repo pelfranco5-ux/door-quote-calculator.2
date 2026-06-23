@@ -13,11 +13,31 @@ export function BocetoPuerta({ parametros: p, resultado: r }: Props) {
   const tieneRev = p.revAncho > 0 && p.revAlto > 0
   const tienePanoRev = tienePano && Boolean(p.panoFijoRevEnabled) && r.costoPanoFijoRev > 0
 
+  // Ubicación del paño fijo: 0 = izquierda, 1 = derecha, 2 = arriba, 3 = ambos
+  const pos = tienePano ? Number(p.panoFijoPosicion) : -1
+  const posIzquierda = pos === 0
+  const posArriba = pos === 2
+  const posAmbos = pos === 3
+  const nombrePosicion =
+    pos === 0 ? "izquierda" : pos === 2 ? "arriba" : pos === 3 ? "ambos lados" : "derecha"
+
   // Separación visual entre puerta y paño fijo (5 cm)
   const gap = tienePano ? 0.05 : 0
 
-  const anchoTotal = p.ancho + (tienePano ? p.panoFijoAncho + gap : 0)
-  const altoTotal = Math.max(p.alto, tienePano ? p.panoFijoAlto : 0)
+  let anchoTotal = p.ancho
+  let altoTotal = p.alto
+  if (tienePano) {
+    if (posArriba) {
+      anchoTotal = Math.max(p.ancho, p.panoFijoAncho)
+      altoTotal = p.alto + gap + p.panoFijoAlto
+    } else if (posAmbos) {
+      anchoTotal = p.panoFijoAncho + gap + p.ancho + gap + p.panoFijoAncho
+      altoTotal = Math.max(p.alto, p.panoFijoAlto)
+    } else {
+      anchoTotal = p.ancho + gap + p.panoFijoAncho
+      altoTotal = Math.max(p.alto, p.panoFijoAlto)
+    }
+  }
 
   // Escala para que el dibujo entre cómodo en el viewBox
   const escala = anchoTotal > 0 && altoTotal > 0 ? 320 / Math.max(anchoTotal, altoTotal) : 100
@@ -37,9 +57,16 @@ export function BocetoPuerta({ parametros: p, resultado: r }: Props) {
   const marco = 6
 
   // ---- Puerta ----
-  const puertaX = margenIzq
   const puertaW = p.ancho * escala
   const puertaH = p.alto * escala
+  let puertaX = margenIzq
+  if (tienePano) {
+    if (posIzquierda || posAmbos) {
+      puertaX = margenIzq + (p.panoFijoAncho + gap) * escala
+    } else if (posArriba) {
+      puertaX = margenIzq + ((anchoTotal - p.ancho) / 2) * escala
+    }
+  }
   const puertaY = baseY - puertaH
 
   // Interior de la puerta (descontando el marco)
@@ -63,19 +90,31 @@ export function BocetoPuerta({ parametros: p, resultado: r }: Props) {
   const numTablillas =
     p.anchoTablilla > 0 ? Math.max(1, Math.min(24, Math.round(intW / (p.anchoTablilla * escala)))) : 0
 
-  // Travesaños horizontales sobre el área de tablillas
-  const numTravesanos = Math.max(0, Math.min(8, p.cantTravesanos))
-
-  // ---- Paño fijo ----
-  const panoX = puertaX + (p.ancho + gap) * escala
+  // ---- Paño(s) fijo(s) ----
   const panoW = tienePano ? p.panoFijoAncho * escala : 0
   const panoH = tienePano ? p.panoFijoAlto * escala : 0
-  const panoY = baseY - panoH
 
-  const panoIntX = panoX + marco
-  const panoIntY = panoY + marco
-  const panoIntW = panoW - marco * 2
-  const panoIntH = panoH - marco * 2
+  // Posición(es) del/los paño(s) según ubicación elegida
+  const panos: { x: number; y: number }[] = []
+  if (tienePano) {
+    if (posArriba) {
+      panos.push({
+        x: margenIzq + ((anchoTotal - p.panoFijoAncho) / 2) * escala,
+        y: margenSup,
+      })
+    } else if (posIzquierda) {
+      panos.push({ x: margenIzq, y: baseY - panoH })
+    } else if (posAmbos) {
+      panos.push({ x: margenIzq, y: baseY - panoH })
+      panos.push({
+        x: margenIzq + (p.panoFijoAncho + gap + p.ancho + gap) * escala,
+        y: baseY - panoH,
+      })
+    } else {
+      // derecha
+      panos.push({ x: margenIzq + (p.ancho + gap) * escala, y: baseY - panoH })
+    }
+  }
 
   return (
     <div className="flex flex-col rounded-xl border border-border bg-card p-6">
@@ -157,24 +196,6 @@ export function BocetoPuerta({ parametros: p, resultado: r }: Props) {
               )
             })}
 
-          {/* Travesaños horizontales */}
-          {numTravesanos > 0 &&
-            tablillaH > 0 &&
-            Array.from({ length: numTravesanos }).map((_, i) => {
-              const y = tablillaY + ((i + 1) * tablillaH) / (numTravesanos + 1)
-              return (
-                <line
-                  key={`trav-${i}`}
-                  x1={intX}
-                  y1={y}
-                  x2={intX + intW}
-                  y2={y}
-                  className="stroke-foreground/50"
-                  strokeWidth="2"
-                />
-              )
-            })}
-
           {/* Revestimiento */}
           {tieneRev && revH > 0 && revW > 0 && (
             <>
@@ -206,69 +227,84 @@ export function BocetoPuerta({ parametros: p, resultado: r }: Props) {
             className="fill-foreground"
           />
 
-          {/* ===== PAÑO FIJO ===== */}
-          {tienePano && (
-            <>
-              <rect
-                x={panoX}
-                y={panoY}
-                width={panoW}
-                height={panoH}
-                rx="2"
-                className="fill-muted stroke-foreground"
-                strokeWidth={marco}
-              />
-              <rect
-                x={panoIntX}
-                y={panoIntY}
-                width={panoIntW}
-                height={panoIntH}
-                className={tienePanoRev ? "fill-[url(#vidrio)]" : "fill-card"}
-              />
-              <text
-                x={panoIntX + panoIntW / 2}
-                y={panoIntY + panoIntH / 2}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                className="fill-muted-foreground text-[9px] font-medium"
-              >
-                Paño fijo
-              </text>
-            </>
-          )}
+          {/* ===== PAÑO(S) FIJO(S) ===== */}
+          {panos.map((pano, i) => {
+            const ix = pano.x + marco
+            const iy = pano.y + marco
+            const iw = panoW - marco * 2
+            const ih = panoH - marco * 2
+            return (
+              <g key={`pano-${i}`}>
+                <rect
+                  x={pano.x}
+                  y={pano.y}
+                  width={panoW}
+                  height={panoH}
+                  rx="2"
+                  className="fill-muted stroke-foreground"
+                  strokeWidth={marco}
+                />
+                <rect
+                  x={ix}
+                  y={iy}
+                  width={iw}
+                  height={ih}
+                  className={tienePanoRev ? "fill-[url(#vidrio)]" : "fill-card"}
+                />
+                <text
+                  x={ix + iw / 2}
+                  y={iy + ih / 2 - 5}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  className="fill-muted-foreground text-[9px] font-medium"
+                >
+                  Paño fijo
+                </text>
+                <text
+                  x={ix + iw / 2}
+                  y={iy + ih / 2 + 7}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  className="fill-muted-foreground text-[8px]"
+                >
+                  {p.panoFijoAncho} × {p.panoFijoAlto} m
+                </text>
+              </g>
+            )
+          })}
 
           {/* ===== COTAS / MEDIDAS ===== */}
-          {/* Alto (izquierda de la puerta) */}
+          {/* Alto de la puerta (a la izquierda del dibujo) */}
           <line
-            x1={puertaX - 14}
+            x1={margenIzq - 14}
             y1={puertaY}
-            x2={puertaX - 14}
+            x2={margenIzq - 14}
             y2={baseY}
             className="stroke-muted-foreground"
             strokeWidth="1"
           />
           <line
-            x1={puertaX - 18}
+            x1={margenIzq - 18}
             y1={puertaY}
-            x2={puertaX - 10}
+            x2={margenIzq - 10}
             y2={puertaY}
             className="stroke-muted-foreground"
             strokeWidth="1"
           />
           <line
-            x1={puertaX - 18}
+            x1={margenIzq - 18}
             y1={baseY}
-            x2={puertaX - 10}
+            x2={margenIzq - 10}
             y2={baseY}
             className="stroke-muted-foreground"
             strokeWidth="1"
           />
           <text
-            x={puertaX - 22}
+            x={margenIzq - 22}
             y={puertaY + puertaH / 2}
             textAnchor="middle"
             dominantBaseline="middle"
-            transform={`rotate(-90 ${puertaX - 22} ${puertaY + puertaH / 2})`}
+            transform={`rotate(-90 ${margenIzq - 22} ${puertaY + puertaH / 2})`}
             className="fill-foreground text-[10px] font-medium"
           >
             {p.alto} m
@@ -308,85 +344,113 @@ export function BocetoPuerta({ parametros: p, resultado: r }: Props) {
             {p.ancho} m
           </text>
 
-          {/* Cotas del paño fijo */}
-          {tienePano && (
-            <>
-              <line
-                x1={panoX}
-                y1={baseY + 14}
-                x2={panoX + panoW}
-                y2={baseY + 14}
-                className="stroke-muted-foreground"
-                strokeWidth="1"
-              />
-              <line
-                x1={panoX}
-                y1={baseY + 10}
-                x2={panoX}
-                y2={baseY + 18}
-                className="stroke-muted-foreground"
-                strokeWidth="1"
-              />
-              <line
-                x1={panoX + panoW}
-                y1={baseY + 10}
-                x2={panoX + panoW}
-                y2={baseY + 18}
-                className="stroke-muted-foreground"
-                strokeWidth="1"
-              />
-              <text
-                x={panoX + panoW / 2}
-                y={baseY + 30}
-                textAnchor="middle"
-                className="fill-foreground text-[10px] font-medium"
-              >
-                {p.panoFijoAncho} m
-              </text>
-              <text
-                x={panoX + panoW + 4}
-                y={panoY + panoH / 2}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                transform={`rotate(-90 ${panoX + panoW + 4} ${panoY + panoH / 2})`}
-                className="fill-foreground text-[9px] font-medium"
-              >
-                {p.panoFijoAlto} m
-              </text>
-            </>
-          )}
         </svg>
       </div>
 
-      {/* Referencias */}
-      <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-4 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block size-3 rounded-sm border-2 border-foreground bg-muted" />
-          Marco
-        </span>
-        {r.metrosTablilla > 0 && (
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block h-3 w-3 border-l-2 border-r-2 border-muted-foreground/40" />
-            Tablillas ({r.cantidadTablillas} u)
-          </span>
-        )}
-        {p.cantTravesanos > 0 && (
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block h-3 w-3 border-t-2 border-b-2 border-foreground/50" />
-            Travesaños ({p.cantTravesanos} u)
-          </span>
-        )}
+      {/* Detalle del boceto */}
+      <div className="border-t border-border pt-4">
+        <p className="pb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Detalle del boceto
+        </p>
+
+        <dl className="flex flex-col gap-2 text-xs">
+          <div className="flex items-center justify-between gap-4">
+            <dt className="flex items-center gap-1.5 text-muted-foreground">
+              <span className="inline-block size-3 rounded-sm border-2 border-foreground bg-muted" />
+              Marco
+            </dt>
+            <dd className="font-medium tabular-nums text-foreground">
+              {p.ancho} × {p.alto} m
+            </dd>
+          </div>
+
+          {r.metrosTablilla > 0 && (
+            <div className="flex items-center justify-between gap-4">
+              <dt className="flex items-center gap-1.5 text-muted-foreground">
+                <span className="inline-block h-3 w-3 border-l-2 border-r-2 border-muted-foreground/40" />
+                Tablillas
+              </dt>
+              <dd className="font-medium tabular-nums text-foreground">
+                {r.cantidadTablillas} u · {r.metrosTablilla.toFixed(2)} m
+              </dd>
+            </div>
+          )}
+
+          {p.cantTravesanos > 0 && (
+            <div className="flex items-center justify-between gap-4">
+              <dt className="flex items-center gap-1.5 text-muted-foreground">
+                <span className="inline-block h-3 w-3 border-t-2 border-b-2 border-foreground/50" />
+                Travesaños
+              </dt>
+              <dd className="font-medium tabular-nums text-foreground">
+                {p.cantTravesanos} u
+              </dd>
+            </div>
+          )}
+
+          {tienePano && (
+            <div className="flex items-center justify-between gap-4">
+              <dt className="flex items-center gap-1.5 text-muted-foreground">
+                <span className="inline-block size-3 rounded-sm border-2 border-foreground bg-muted" />
+                Paño fijo ({nombrePosicion})
+              </dt>
+              <dd className="font-medium tabular-nums text-foreground">
+                {posAmbos ? "2 × " : ""}
+                {p.panoFijoAncho} × {p.panoFijoAlto} m
+              </dd>
+            </div>
+          )}
+        </dl>
+
+        {/* Detalle del revestimiento: cómo se ve */}
         {tieneRev && (
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block size-3 rounded-sm border border-primary bg-primary/20" />
-            Revestimiento
-          </span>
-        )}
-        {tienePano && (
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block size-3 rounded-sm border-2 border-foreground bg-muted" />
-            Paño fijo
-          </span>
+          <div className="mt-4 flex items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
+            <svg
+              viewBox="0 0 48 48"
+              className="size-12 shrink-0"
+              role="img"
+              aria-label="Vista del revestimiento"
+            >
+              <defs>
+                <pattern
+                  id="vidrio-detalle"
+                  width="6"
+                  height="6"
+                  patternTransform="rotate(45)"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <line
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="6"
+                    className="stroke-primary/40"
+                    strokeWidth="1"
+                  />
+                </pattern>
+              </defs>
+              <rect
+                x="2"
+                y="2"
+                width="44"
+                height="44"
+                rx="2"
+                className="fill-[url(#vidrio-detalle)] stroke-primary"
+                strokeWidth="1.5"
+              />
+            </svg>
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs font-semibold text-primary">
+                Revestimiento
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {p.revAncho} × {p.revAlto} m · {r.m2Revestimiento.toFixed(2)} m²
+              </span>
+              <span className="text-[11px] text-muted-foreground">
+                Panel central trazado en diagonal, montado sobre las tablillas.
+              </span>
+            </div>
+          </div>
         )}
       </div>
     </div>
